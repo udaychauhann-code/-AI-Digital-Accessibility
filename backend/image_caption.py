@@ -1,56 +1,42 @@
 import os
-import base64
 import mimetypes
-from huggingface_hub import InferenceClient
-
-HF_TOKEN = os.getenv("HF_TOKEN")
-
-client = InferenceClient(
-    provider="auto",
-    api_key=HF_TOKEN
-)
-
-MODEL_NAME = "Qwen/Qwen3.5-9B"
+from google import genai
+from google.genai import types
 
 
 def generate_caption(image_path):
 
-    if not HF_TOKEN:
-        raise RuntimeError("Hugging Face API token is not configured.")
+    api_key = os.getenv("GEMINI_API_KEY")
+
+    if not api_key:
+        raise RuntimeError("Gemini API key is missing.")
 
     try:
-        mime_type = mimetypes.guess_type(image_path)[0] or "image/jpeg"
+        client = genai.Client(api_key=api_key)
+
+        mime_type, _ = mimetypes.guess_type(image_path)
+
+        if not mime_type:
+            mime_type = "image/jpeg"
 
         with open(image_path, "rb") as image_file:
-            image_data = base64.b64encode(
-                image_file.read()
-            ).decode("utf-8")
+            image_bytes = image_file.read()
 
-        image_url = f"data:{mime_type};base64,{image_data}"
-
-        response = client.chat_completion(
-            model=MODEL_NAME,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": "Describe this image clearly in simple language for a visually impaired person."
-                        },
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": image_url
-                            }
-                        }
-                    ]
-                }
-            ],
-            max_tokens=120
+        response = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=[
+                types.Part.from_bytes(
+                    data=image_bytes,
+                    mime_type=mime_type
+                ),
+                "Describe this image clearly and accurately for a visually impaired person."
+            ]
         )
 
-        return response.choices[0].message.content
+        if not response.text:
+            raise RuntimeError("Gemini returned an empty response.")
+
+        return response.text.strip()
 
     except Exception as e:
-        raise RuntimeError(f"Image captioning failed: {str(e)}")
+        raise RuntimeError(f"Gemini image captioning failed: {str(e)}")
