@@ -1,37 +1,29 @@
-from transformers import BlipProcessor, BlipForConditionalGeneration
-from PIL import Image
+import os
+from huggingface_hub import InferenceClient
 
-# Load the BLIP model
-print("Loading AI image captioning model...")
+# Connect to Hugging Face
+HF_TOKEN = os.getenv("HF_TOKEN")
 
-processor = BlipProcessor.from_pretrained(
-    "Salesforce/blip-image-captioning-base"
+client = InferenceClient(
+    provider="hf-inference",
+    api_key=HF_TOKEN
 )
 
-model = BlipForConditionalGeneration.from_pretrained(
-    "Salesforce/blip-image-captioning-base"
-)
-
-print("AI model loaded successfully!")
+MODEL_NAME = "Salesforce/blip-image-captioning-base"
 
 
 def generate_caption(image_path):
 
-    image = Image.open(image_path).convert("RGB")
+    if not HF_TOKEN:
+        raise RuntimeError("Hugging Face API token is not configured.")
 
-    inputs = processor(
-        images=image,
-        return_tensors="pt"
-    )
+    try:
+        caption = client.image_to_text(
+            image=image_path,
+            model=MODEL_NAME
+        )
 
-    output = model.generate(
-        **inputs,
-        max_new_tokens=50
-    )
+        return caption
 
-    caption = processor.decode(
-        output[0],
-        skip_special_tokens=True
-    )
-
-    return caption
+    except Exception as e:
+        raise RuntimeError(f"Image captioning failed: {str(e)}")
