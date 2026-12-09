@@ -23,7 +23,7 @@ def generate_caption(image_path):
             model=MODEL_NAME
         )
 
-        return caption
+        return caption.generated_text
 
     except Exception as e:
         raise RuntimeError(f"Image captioning failed: {str(e)}")
